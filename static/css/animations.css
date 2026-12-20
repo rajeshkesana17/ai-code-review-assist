@@ -1,0 +1,136 @@
+@keyframes rise-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes soft-pulse {
+    50% {
+        box-shadow: 0 0 0 5px #58d68d18;
+    }
+}
+
+.topbar {
+    animation: rise-in 500ms ease-out both;
+}
+
+.hero > * {
+    animation: rise-in 650ms cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.hero > :nth-child(2) {
+    animation-delay: 80ms;
+}
+
+.hero > :nth-child(3) {
+    animation-delay: 150ms;
+}
+
+.workspace > .panel,
+.history-panel,
+.assistant-panel {
+    animation: rise-in 650ms cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.workspace > .panel:nth-child(2) {
+    animation-delay: 100ms;
+}
+
+.history-panel {
+    animation-delay: 160ms;
+}
+
+.assistant-panel {
+    animation-delay: 220ms;
+}
+
+.panel {
+    transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.ghost,
+.primary,
+.secondary,
+.history-item {
+    transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.primary:hover,
+.secondary:hover,
+.history-item:hover {
+    transform: translateY(-2px);
+}
+
+button:active {
+    transform: scale(.98);
+}
+
+.brand-mark {
+    transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.brand:hover .brand-mark {
+    transform: rotate(-6deg) scale(1.06);
+    box-shadow: 0 5px 18px #eef2f733;
+}
+
+.dot {
+    animation: soft-pulse 2.4s ease-in-out infinite;
+}
+
+.issue {
+    animation: rise-in 380ms ease-out both;
+}
+
+.issue:nth-child(2) {
+    animation-delay: 45ms;
+}
+
+.issue:nth-child(3) {
+    animation-delay: 90ms;
+}
+
+.issue:nth-child(4) {
+    animation-delay: 135ms;
+}
+
+.issue:nth-child(5) {
+    animation-delay: 180ms;
+}
+
+.chat-message {
+    animation: rise-in 260ms ease-out both;
+}
+
+.metrics > div {
+    transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.metrics > div:hover {
+    transform: translateY(-2px);
+    border-color: #58677c;
+}
+
+@media (hover: hover) {
+    .panel:hover {
+        border-color: #2b3748;
+        box-shadow: 0 24px 76px #0005;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}

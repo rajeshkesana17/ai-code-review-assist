@@ -8,6 +8,8 @@ app = Flask(__name__)
 
 MAX_CODE_LENGTH = int(os.getenv('MAX_CODE_LENGTH', '30000'))
 MAX_MESSAGE_LENGTH = int(os.getenv('MAX_MESSAGE_LENGTH', '4000'))
+MAX_PROBLEM_LENGTH = int(os.getenv('MAX_PROBLEM_LENGTH', '12000'))
+MAX_SAMPLE_LENGTH = int(os.getenv('MAX_SAMPLE_LENGTH', '4000'))
 app.config['MAX_CONTENT_LENGTH'] = int(os.getenv('MAX_REQUEST_BYTES', '1048576'))
 
 
@@ -119,6 +121,63 @@ def generate_tests():
     if error_response:
         return error_response
     result = gemini_service.generate_tests(code, str(data.get('language', 'Auto-detect')))
+    return jsonify(result), 200 if 'error' not in result else 502
+
+
+@app.post('/api/solve-problem')
+def solve_problem():
+    data = _request_data()
+    if data is None:
+        return jsonify({'error': 'Request body must be a JSON object.'}), 400
+    problem = data.get('problem', '')
+    if not isinstance(problem, str) or not problem.strip():
+        return jsonify({'error': 'A problem statement is required.'}), 400
+    if len(problem) > MAX_PROBLEM_LENGTH:
+        return jsonify({'error': f'Problem statement is too large. Maximum supported size is {MAX_PROBLEM_LENGTH} characters.'}), 413
+
+    sample_input = data.get('sample_input', '')
+    expected_output = data.get('expected_output', '')
+    previous_solution = data.get('previous_solution', '')
+    for name, value in (
+        ('Sample input', sample_input),
+        ('Expected output', expected_output),
+        ('Current solution', previous_solution),
+    ):
+        if not isinstance(value, str):
+            return jsonify({'error': f'{name} must be a string.'}), 400
+    if len(sample_input) > MAX_SAMPLE_LENGTH or len(expected_output) > MAX_SAMPLE_LENGTH:
+        return jsonify({'error': f'Sample input and expected output must each be no more than {MAX_SAMPLE_LENGTH} characters.'}), 413
+    if len(previous_solution) > MAX_CODE_LENGTH:
+        return jsonify({'error': f'Current solution is too large. Maximum supported size is {MAX_CODE_LENGTH} characters.'}), 413
+
+    message = data.get('message', '')
+    if not isinstance(message, str):
+        return jsonify({'error': 'Follow-up message must be a string.'}), 400
+    if len(message) > MAX_MESSAGE_LENGTH:
+        return jsonify({'error': f'Message is too large. Maximum supported size is {MAX_MESSAGE_LENGTH} characters.'}), 413
+
+    history = data.get('history', [])
+    if not isinstance(history, list) or len(history) > 12:
+        return jsonify({'error': 'Conversation history must contain no more than 12 messages.'}), 400
+    clean_history = []
+    for item in history:
+        if (
+            not isinstance(item, dict)
+            or item.get('role') not in ('user', 'assistant')
+            or not isinstance(item.get('content'), str)
+        ):
+            return jsonify({'error': 'Conversation history contains an invalid message.'}), 400
+        clean_history.append({'role': item['role'], 'content': item['content'][:MAX_MESSAGE_LENGTH]})
+
+    result = gemini_service.solve_problem(
+        problem,
+        str(data.get('language', 'Python')),
+        sample_input,
+        expected_output,
+        message.strip(),
+        clean_history,
+        previous_solution,
+    )
     return jsonify(result), 200 if 'error' not in result else 502
 
 

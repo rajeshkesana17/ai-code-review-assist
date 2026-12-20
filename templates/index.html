@@ -6,6 +6,8 @@
 <meta name="description" content="Find bugs faster and get efficient, production-ready code with AI.">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/features.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/assistant.css') }}">
 </head>
 <body>
 <header class="topbar"><div class="brand"><span class="brand-mark">&lt;/&gt;</span><span>CodeLens</span></div><span class="status"><span class="dot"></span> Gemini-powered review</span></header>
@@ -36,6 +38,30 @@
 </div>
 </section>
 <section class="panel history-panel"><div class="panel-head"><div><span class="panel-title">Review history</span><span class="muted">Saved locally in SQLite</span></div><button id="refreshHistoryBtn" class="ghost" type="button">Refresh</button></div><div id="historyList" class="history-list"><p class="muted">No reviews yet.</p></div></section>
+<section class="panel problem-solver-panel">
+<div class="panel-head"><div><span class="panel-title">Problem-solving assistant</span><span class="muted">Turn a problem statement into an efficient solution</span></div></div>
+<form id="problemForm" class="problem-form">
+<label for="problemStatement">Problem statement</label>
+<textarea id="problemStatement" rows="5" maxlength="12000" required placeholder="Describe the problem, constraints, and required input/output format…"></textarea>
+<div class="problem-samples">
+<div><label for="sampleInput">Sample input <span>(optional)</span></label><textarea id="sampleInput" rows="3" maxlength="4000" placeholder="Paste an example input"></textarea></div>
+<div><label for="expectedOutput">Expected output <span>(optional)</span></label><textarea id="expectedOutput" rows="3" maxlength="4000" placeholder="Paste the matching expected output"></textarea></div>
+</div>
+<div class="problem-submit-row"><label for="solutionLanguage">Solution language</label><select id="solutionLanguage"><option>Python</option><option>JavaScript</option><option>TypeScript</option><option>Java</option><option>C++</option><option>C</option><option>C#</option><option>Go</option><option>Rust</option></select><button id="solveProblemBtn" class="primary" type="submit">✦ Generate solution</button></div>
+</form>
+<div id="problemLoading" class="problem-loading hidden" role="status"><div class="spinner"></div><span>Working through the problem and examples…</span></div>
+<div id="problemError" class="error hidden" role="alert"></div>
+<div id="problemResults" class="problem-results hidden">
+<div class="solution-card">
+<div class="solution-card-head"><h2>Optimized solution</h2><button id="copySolutionBtn" class="ghost" type="button">Copy code</button></div>
+<p id="solutionReply" class="solution-reply"></p>
+<div class="solution-details"><div><strong>Approach</strong><p id="solutionApproach"></p></div><div class="complexities"><span><strong>Time:</strong> <span id="timeComplexity"></span></span><span><strong>Space:</strong> <span id="spaceComplexity"></span></span></div><div id="assumptionsBlock"><strong>Assumptions</strong><p id="solutionAssumptions"></p></div></div>
+<pre><code id="solutionCode"></code></pre>
+</div>
+<div id="problemChatMessages" class="problem-chat-messages"></div>
+<form id="problemFollowupForm" class="problem-followup-form"><textarea id="problemFollowup" rows="2" maxlength="4000" placeholder="Ask a follow-up: explain the algorithm, consider another case, or optimize further…" aria-label="Ask the problem-solving assistant"></textarea><button id="problemFollowupBtn" class="secondary" type="submit">Ask follow-up</button></form>
+</div>
+</section>
 <section class="panel assistant-panel">
 <div class="panel-head"><div><span class="panel-title">Pair programmer</span><span class="muted">Ask questions about your code</span></div></div>
 <div id="chatMessages" class="chat-messages"><p class="muted">Run a review or add code, then ask for an explanation, implementation idea, or debugging help.</p></div>

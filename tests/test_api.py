@@ -118,6 +118,55 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()['tests'], 'def test_example(): pass')
 
+    @patch('app.gemini_service.solve_problem')
+    def test_solve_problem_forwards_examples_and_conversation(self, solve_problem):
+        solve_problem.return_value = {
+            'reply': 'Use a hash map.',
+            'approach': 'Count values in one pass.',
+            'time_complexity': 'O(n)',
+            'space_complexity': 'O(n)',
+            'assumptions': 'Values are integers.',
+            'code': 'print("solution")',
+            'language': 'Python',
+        }
+        payload = {
+            'problem': 'Find duplicate values.',
+            'language': 'Python',
+            'sample_input': '1 2 1',
+            'expected_output': '1',
+            'message': 'Make it efficient.',
+            'history': [{'role': 'user', 'content': 'Explain the constraints.'}],
+            'previous_solution': 'print("old")',
+        }
+        response = self.client.post('/api/solve-problem', json=payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()['code'], 'print("solution")')
+        solve_problem.assert_called_once_with(
+            'Find duplicate values.',
+            'Python',
+            '1 2 1',
+            '1',
+            'Make it efficient.',
+            [{'role': 'user', 'content': 'Explain the constraints.'}],
+            'print("old")',
+        )
+
+    @patch('app.gemini_service.solve_problem')
+    def test_solve_problem_rejects_empty_statement_and_invalid_history(self, solve_problem):
+        empty_problem = self.client.post('/api/solve-problem', json={'problem': '  '})
+        invalid_history = self.client.post(
+            '/api/solve-problem',
+            json={
+                'problem': 'Find duplicates.',
+                'history': [{'role': 'system', 'content': 'invalid'}],
+            },
+        )
+
+        self.assertEqual(empty_problem.status_code, 400)
+        self.assertEqual(invalid_history.status_code, 400)
+        solve_problem.assert_not_called()
+
     def test_missing_history_item_returns_404(self):
         response = self.client.get('/api/history/999')
         self.assertEqual(response.status_code, 404)
@@ -155,6 +204,23 @@ class ApiTests(unittest.TestCase):
         self.assertIs(result, expected)
         self.assertEqual(service.client.models.generate_content.call_count, 2)
         sleep.assert_called_once_with(0.75)
+
+    @patch('gemini_service.time.sleep')
+    def test_gemini_service_does_not_retry_quota_errors(self, sleep):
+        service = GeminiService()
+        service.client = MagicMock()
+        quota_error = APIError(429, {'error': {'message': 'Daily quota exceeded'}})
+        service.client.models.generate_content.side_effect = quota_error
+
+        with self.assertRaises(APIError):
+            service._generate_content(model='test-model', contents='test')
+
+        self.assertEqual(service.client.models.generate_content.call_count, 1)
+        sleep.assert_not_called()
+        self.assertIn(
+            'quota or rate limit reached',
+            service._provider_error_message(quota_error, 'solve the problem'),
+        )
 
 
 if __name__ == '__main__':

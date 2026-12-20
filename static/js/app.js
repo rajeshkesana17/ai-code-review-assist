@@ -21,6 +21,32 @@ let currentReview = null;
 let currentFilename = 'Pasted code';
 let chatHistory = [];
 let lastChatCode = '';
+let problemHistory = [];
+let currentSolutionCode = '';
+
+function renderProblemSolution(solution) {
+    currentSolutionCode = solution.code || '';
+    document.getElementById('solutionReply').textContent = solution.reply || '';
+    document.getElementById('solutionApproach').textContent = solution.approach || '';
+    document.getElementById('timeComplexity').textContent = solution.time_complexity || 'Not specified';
+    document.getElementById('spaceComplexity').textContent = solution.space_complexity || 'Not specified';
+    document.getElementById('solutionAssumptions').textContent = solution.assumptions || 'None stated.';
+    document.getElementById('assumptionsBlock').classList.toggle('hidden', !solution.assumptions);
+    document.getElementById('solutionCode').textContent = currentSolutionCode;
+    show(document.getElementById('problemResults'));
+}
+
+function appendProblemMessage(role, text) {
+    const message = document.createElement('div');
+    message.className = `problem-chat-message ${role}`;
+    const label = document.createElement('strong');
+    label.textContent = role === 'assistant' ? 'Problem assistant' : 'You';
+    const content = document.createElement('p');
+    content.textContent = text;
+    message.append(label, content);
+    document.getElementById('problemChatMessages').appendChild(message);
+    message.scrollIntoView({ block: 'nearest' });
+}
 
 function resetChat() {
     chatHistory = [];
@@ -423,6 +449,123 @@ document.getElementById('chatForm').addEventListener('submit', async event => {
 
 document.getElementById('refreshHistoryBtn').addEventListener('click', () => {
     refreshHistory().catch(error => showToolError(error.message));
+});
+
+const problemForm = document.getElementById('problemForm');
+const problemResults = document.getElementById('problemResults');
+const problemError = document.getElementById('problemError');
+const problemLoading = document.getElementById('problemLoading');
+
+function setProblemInputsDisabled(disabled) {
+    for (const control of problemForm.elements) control.disabled = disabled;
+}
+
+problemForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const problem = document.getElementById('problemStatement').value;
+    if (!problem.trim()) {
+        problemError.textContent = 'Enter a problem statement first.';
+        show(problemError);
+        return;
+    }
+
+    setProblemInputsDisabled(true);
+    hide(problemError);
+    hide(problemResults);
+    show(problemLoading);
+    problemHistory = [];
+    currentSolutionCode = '';
+    document.getElementById('problemChatMessages').replaceChildren();
+    try {
+        const solution = await postJson('/api/solve-problem', {
+            problem,
+            language: document.getElementById('solutionLanguage').value,
+            sample_input: document.getElementById('sampleInput').value,
+            expected_output: document.getElementById('expectedOutput').value,
+            history: []
+        });
+        renderProblemSolution(solution);
+        problemHistory.push({
+            role: 'assistant',
+            content: `${solution.reply}\nApproach: ${solution.approach}\nTime: ${solution.time_complexity}\nSpace: ${solution.space_complexity}`
+        });
+    } catch (error) {
+        problemError.textContent = error.message;
+        show(problemError);
+    } finally {
+        hide(problemLoading);
+        setProblemInputsDisabled(false);
+    }
+});
+
+document.getElementById('problemFollowupForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = document.getElementById('problemFollowup');
+    const message = input.value.trim();
+    if (!currentSolutionCode || !message) {
+        problemError.textContent = currentSolutionCode
+            ? 'Enter a follow-up question.'
+            : 'Generate a solution before asking a follow-up.';
+        show(problemError);
+        return;
+    }
+
+    const button = document.getElementById('problemFollowupBtn');
+    button.disabled = true;
+    input.disabled = true;
+    setProblemInputsDisabled(true);
+    hide(problemError);
+    appendProblemMessage('user', message);
+    input.value = '';
+    try {
+        const solution = await postJson('/api/solve-problem', {
+            problem: document.getElementById('problemStatement').value,
+            language: document.getElementById('solutionLanguage').value,
+            sample_input: document.getElementById('sampleInput').value,
+            expected_output: document.getElementById('expectedOutput').value,
+            message,
+            history: problemHistory,
+            previous_solution: currentSolutionCode
+        });
+        problemHistory.push(
+            { role: 'user', content: message },
+            {
+                role: 'assistant',
+                content: `${solution.reply}\nApproach: ${solution.approach}\nTime: ${solution.time_complexity}\nSpace: ${solution.space_complexity}`
+            }
+        );
+        problemHistory = problemHistory.slice(-12);
+        renderProblemSolution(solution);
+        appendProblemMessage('assistant', solution.reply);
+    } catch (error) {
+        problemError.textContent = error.message;
+        show(problemError);
+    } finally {
+        button.disabled = false;
+        input.disabled = false;
+        setProblemInputsDisabled(false);
+    }
+});
+
+for (const input of [
+    document.getElementById('problemStatement'),
+    document.getElementById('sampleInput'),
+    document.getElementById('expectedOutput'),
+    document.getElementById('solutionLanguage')
+]) {
+    input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
+        if (!currentSolutionCode) return;
+        currentSolutionCode = '';
+        problemHistory = [];
+        document.getElementById('problemChatMessages').replaceChildren();
+        hide(problemResults);
+    });
+}
+
+document.getElementById('copySolutionBtn').addEventListener('click', async event => {
+    await navigator.clipboard.writeText(currentSolutionCode);
+    event.currentTarget.textContent = 'Copied';
+    setTimeout(() => { event.currentTarget.textContent = 'Copy code'; }, 1200);
 });
 
 initializeEditor();
