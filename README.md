@@ -20,3 +20,10 @@ The SQLite database is created at `instance/reviews.sqlite3` by default. Set `CO
 - `POST /api/audio-summary` — return a WAV audio summary for a review.
 
 Run tests with `./venv/bin/python -m unittest discover -s tests -v` (or use the Python environment where the requirements are installed).
+
+## Deploy on Render
+1. In the Render Dashboard, choose **New → Blueprint** and connect this GitHub repository on the `main` branch.
+2. Render reads `render.yaml` and creates the Python web service. Enter `GEMINI_API_KEY` as a secret when prompted; never commit it to the repository.
+3. Deploy, then open the service's `onrender.com` URL. Each later push to `main` can trigger an automatic deploy.
+
+The included Blueprint uses Render's free web-service plan. Free services can sleep when idle and have an ephemeral filesystem, so SQLite review history is lost when the service restarts, spins down, or redeploys. For persistent history, use a paid web-service plan with a persistent disk mounted at `/var/data`, and set `CODE_REVIEW_DB=/var/data/reviews.sqlite3` in Render. The smallest always-on web service currently starts at $7/month; disk storage is $0.25/GB/month. Check Render's [current pricing](https://render.com/pricing) before enabling paid resources.
